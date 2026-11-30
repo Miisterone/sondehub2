@@ -528,10 +528,29 @@ export function MapView() {
       synced[id] = deps;
     };
 
+    let iconStep = courseStep(map);
+    const syncIconStep = (sondes: ReturnType<typeof useStore.getState>['sondes']) => {
+      const step = courseStep(map);
+      if (step === iconStep) return;
+      let any = false;
+      for (const serial in sondes) {
+        if (isGlider(sondes[serial])) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) return;
+      iconStep = step;
+      for (const id of ['sondes-air', 'sondes-ground']) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'icon-image', sondeIconImage(step));
+      }
+    };
+
     const sync = () => {
       frame = 0;
       if (!map.isStyleLoaded() && !map.getSource('sondes')) return;
       const s = useStore.getState();
+      syncIconStep(s.sondes);
       const { sondes, selected, predictions, listeners, sites, recoveries, settings, query, phaseFilter, typeFilter, userLocation, now, reverse, siteOverlay } = s;
       const L = settings.layers;
       const sel = selected ? sondes[selected] : undefined;
@@ -627,6 +646,7 @@ export function MapView() {
       retouchBasemap(map, currentBase);
       applyTerrain(map, useStore.getState().settings.terrain, currentBase);
       installOverlays(map, basemapDark);
+      iconStep = courseStep(map);
       synced = {};
       sondesSrc.reset();
       tracksSrc.reset();
@@ -741,15 +761,9 @@ export function MapView() {
       replayPaintAt = 0;
       if (replayOn) applyReplay(useStore.getState(), true);
     });
-    let iconStep = courseStep(map);
     map.on('rotate', () => {
       if (replayOn) applyReplay(useStore.getState());
-      const step = courseStep(map);
-      if (step === iconStep) return;
-      iconStep = step;
-      for (const id of ['sondes-air', 'sondes-ground']) {
-        if (map.getLayer(id)) map.setLayoutProperty(id, 'icon-image', sondeIconImage(step));
-      }
+      syncIconStep(useStore.getState().sondes);
     });
 
     // Follow mode: keep the selected sonde centred.

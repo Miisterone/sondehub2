@@ -483,7 +483,7 @@ function HistoryRow({ e, units, centre }: { e: HistoryEntry; units: Units; centr
   const burst = burstAltitude(e);
   const d = drift(e);
   const lost = e.last.alt > 3000;
-  const glider = isGlider({ type: e.type, last: { batt: e.batt } });
+  const glider = isGlider({ type: e.type, glider: e.glider, last: { batt: e.batt } });
   const icon = glider ? (lost ? 'glider-lost' : 'glider-descending') : lost ? 'lost' : 'ascending';
   const time = fmtHour(entryTime(e));
   const status = e.launch

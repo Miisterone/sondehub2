@@ -16,6 +16,7 @@ export interface HistoryEntry {
   serial: string;
   type?: string;
   batt?: number;
+  glider?: boolean;
   launch?: FlightPoint;
   top?: FlightPoint;
   last: FlightPoint;
@@ -203,6 +204,7 @@ export function entryFromSonde(s: Sonde): HistoryEntry {
     serial: s.serial,
     type: s.subtype ?? s.type,
     batt: s.last.batt,
+    glider: s.glider,
     launch: fromGround ? { lon: first[0], lat: first[1], alt: first[2], time: first[3] } : undefined,
     top: top ? { lon: top[0], lat: top[1], alt: top[2], time: top[3] } : undefined,
     last: { lat: s.last.lat, lon: s.last.lon, alt: s.last.alt, time: s.lastTime },

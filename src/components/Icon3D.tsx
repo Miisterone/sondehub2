@@ -420,7 +420,7 @@ export function SondeIcon3D({
   sonde,
   phase = sonde.phase,
   ...props
-}: Omit<Icon3DProps, 'id'> & { sonde: Pick<Sonde, 'phase' | 'type' | 'subtype' | 'last'>; phase?: FlightPhase }) {
+}: Omit<Icon3DProps, 'id'> & { sonde: Pick<Sonde, 'phase' | 'type' | 'subtype' | 'last' | 'glider'>; phase?: FlightPhase }) {
   return <Icon3D id={isGlider(sonde) ? `glider-${phase}` : phase} {...props} />;
 }
 

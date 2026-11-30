@@ -67,6 +67,10 @@ export interface Sonde {
   maxAltIdx: number;
   receivers: Record<string, ReceiverHit>;
   phase: FlightPhase;
+  /** Set for the whole flight once enough frames carried a glider battery voltage. */
+  glider?: boolean;
+  gliderHits?: number;
+  gliderHitAt?: number;
   /** True once the full-resolution history was fetched for this sonde. */
   detailed?: boolean;
   archived?: boolean;

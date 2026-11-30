@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { FlightPhase, Frame, LaunchSite, Listener, PastFlight, Prediction, PredictionSample, Recovery, ReceiverHit, ReversePrediction, SiteForecast, Sonde, TrackPoint } from '../lib/types';
-import { pickFlight, sameFlight } from '../lib/sonde';
+import { GLIDER_LOCK_FRAMES, isGlider, pickFlight, sameFlight } from '../lib/sonde';
 import type { TelemetryResponse } from '../lib/api';
 import { parseLatLon } from '../lib/geo';
 import type { Units } from '../lib/format';
@@ -276,6 +276,11 @@ function applyFrame(s: Sonde, f: Frame, minGap: number): Sonde {
     s.maxAltIdx = s.track.findIndex((q) => q[2] === s.maxAlt);
   }
   recordReceiver(s, f, t);
+  if (!s.glider && t !== s.gliderHitAt && isGlider({ type: f.type ?? s.type, subtype: f.subtype ?? s.subtype, last: f })) {
+    s.gliderHitAt = t;
+    s.gliderHits = (s.gliderHits ?? 0) + 1;
+    if (s.gliderHits >= GLIDER_LOCK_FRAMES) s.glider = true;
+  }
   if (t >= s.lastTime) {
     // Some decoders omit fields in some frames: keep the last known value.
     s.last = { ...s.last, ...f };
