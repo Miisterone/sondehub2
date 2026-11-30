@@ -1,6 +1,7 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import type { FlightPhase } from './types';
 import { t } from '@/i18n';
+import { GLIDER, turn, yawForHeading, type V3 } from './gliderModel';
 
 export type Tone = 'light' | 'dark';
 
@@ -436,6 +437,61 @@ const recovery = (fill: string, ok: boolean): Draw => (ctx, s) => {
   ctx.stroke();
 };
 
+const GLIDER_POSE: Record<FlightPhase, { yaw: number; pitch: number; roll: number }> = {
+  ascending: { yaw: -110, pitch: 14, roll: 0 },
+  descending: { yaw: 20, pitch: -12, roll: 0 },
+  landed: { yaw: 20, pitch: 0, roll: -9 },
+  lost: { yaw: 20, pitch: 0, roll: 0 },
+};
+
+/** Isometric glider; `heading` is the screen-relative course in degrees, omitted when unknown. */
+const glider =
+  (colour: string, phase: FlightPhase, heading?: number): Draw =>
+  (ctx, s) => {
+    const pose = heading === undefined ? GLIDER_POSE[phase] : { ...GLIDER_POSE[phase], yaw: yawForHeading(heading) };
+    const faces = GLIDER.filter((f) => f.tone !== 'shine')
+      .map((f) => ({ tone: f.tone, p: f.p.map((v) => turn(v, pose)), n: turn(f.n, pose) }))
+      .filter((f) => f.n[0] + f.n[1] + f.n[2] > 0.02)
+      .map((f) => ({ ...f, depth: f.p.reduce((sum, v) => sum + v[0] + v[1] + v[2], 0) / f.p.length }))
+      .sort((a, b) => a.depth - b.depth);
+    const k = (s * 0.8) / 48;
+    const px = ([x, y]: V3) => (x - y) * k;
+    const py = ([x, y, z]: V3) => ((x + y) / 2 - z) * k;
+    const all = faces.flatMap((f) => f.p);
+    const xs = all.map(px);
+    const ys = all.map(py);
+    const ox = s / 2 - (Math.min(...xs) + Math.max(...xs)) / 2;
+    const oy = s / 2 - (Math.min(...ys) + Math.max(...ys)) / 2;
+    const path = (p: V3[]) => {
+      ctx.beginPath();
+      p.forEach((v, i) => (i ? ctx.lineTo(ox + px(v), oy + py(v)) : ctx.moveTo(ox + px(v), oy + py(v))));
+      ctx.closePath();
+    };
+    if (phase === 'landed') {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(s / 2, oy + Math.max(...ys) - s * 0.04, s * 0.34, s * 0.07, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    softShadow(ctx);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.2;
+    for (const f of faces) {
+      path(f.p);
+      ctx.stroke();
+    }
+    noShadow(ctx);
+    const body = [shade(colour, 0.62), shade(colour, 0.2), shade(colour, -0.28)];
+    ctx.lineWidth = 0.5;
+    for (const f of faces) {
+      const [x, y, z] = f.n;
+      ctx.fillStyle = ctx.strokeStyle = f.tone === 'glass' ? OUTLINE : body[z >= x && z >= y ? 0 : y >= x ? 1 : 2];
+      path(f.p);
+      ctx.fill();
+      ctx.stroke();
+    }
+  };
+
 /** Direction-of-travel chevron, rotated on the map by the sonde heading. */
 const heading = (fill: string): Draw => (ctx, s) => {
   const cx = s / 2;
@@ -488,6 +544,22 @@ export function addIcons(map: MlMap, tone: Tone) {
     if (map.hasImage(id)) map.updateImage(id, img);
     else map.addImage(id, img, { pixelRatio: PR });
   }
+  for (const id of map.listImages()) addGliderIcon(map, id, tone);
+}
+
+const GLIDER_ICON = /^glider-(ascending|descending|landed|lost)(?:-(\d+))?$/;
+const GLIDER_SIZE = 38;
+
+/** Glider icons exist per phase and per 10° of course: they are drawn on demand. */
+export function addGliderIcon(map: MlMap, id: string, tone: Tone): boolean {
+  const m = GLIDER_ICON.exec(id);
+  if (!m) return false;
+  const phase = m[1] as FlightPhase;
+  const c = canvasFor(GLIDER_SIZE, glider(PHASES[tone][phase], phase, m[2] === undefined ? undefined : Number(m[2])));
+  const img = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+  if (map.hasImage(id)) map.updateImage(id, img);
+  else map.addImage(id, img, { pixelRatio: PR });
+  return true;
 }
 
 const urlCache = new Map<string, string>();

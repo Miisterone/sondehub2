@@ -40,15 +40,19 @@ export function sondeFeature(s: Sonde, selected: boolean): Feature<Point> {
   const h = s.last.heading;
   // Only draw a heading chevron when the sonde actually drifts.
   const showHeading = flying && h !== undefined && Number.isFinite(h) && (s.last.vel_h ?? 0) > 1.5;
+  const glider = isGlider(s);
+  const course = glider ? (trackHeading(s.track, s.lastTime) ?? (showHeading ? h : null)) : null;
   return pt(s.last.lon, s.last.lat, {
     serial: s.serial,
     phase: s.phase,
-    icon: `sonde-${s.phase}`,
+    icon: `${glider ? 'glider' : 'sonde'}-${s.phase}`,
+    glider,
+    course: course === null ? -1 : Math.round(course),
     alt: Math.round(s.last.alt),
     selected,
     // Flying sondes (and the selected one) are always drawn as full icons; ground ones collapse to dots.
     air: flying || selected,
-    heading: showHeading ? h : -1,
+    heading: showHeading && course === null ? h : -1,
     sortKey: selected ? 1e6 : s.last.alt,
   });
 }

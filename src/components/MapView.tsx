@@ -7,7 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useStore } from '../store/useStore';
 import { basemapById, FONT, retouchBasemap } from '../lib/basemaps';
 import { applyTerrain, TERRAIN_PITCH } from '../lib/terrain';
-import { addIcons, markColours, phaseColours, type Tone } from '../lib/icons';
+import { addGliderIcon, addIcons, markColours, phaseColours, type Tone } from '../lib/icons';
 import {
   burstFC,
   EMPTY,
@@ -98,6 +98,15 @@ function mapUiStrings(): Record<string, string> {
     'AttributionControl.ToggleAttribution': t('map.ui.toggleAttribution'),
     'AttributionControl.MapFeedback': t('map.ui.mapFeedback'),
   };
+}
+
+const COURSE_STEP = 10;
+const courseStep = (map: MlMap) => Math.round(map.getBearing() / COURSE_STEP);
+
+function sondeIconImage(step: number): ExpressionSpecification {
+  const turns = 360 / COURSE_STEP;
+  const screen = ['%', ['+', ['round', ['/', ['get', 'course'], COURSE_STEP]], turns * 2 - step], turns];
+  return ['case', ['>=', ['get', 'course'], 0], ['concat', ['get', 'icon'], '-', ['to-string', ['*', screen, COURSE_STEP]]], ['get', 'icon']] as ExpressionSpecification;
 }
 
 function installOverlays(map: MlMap, darkBase: boolean) {
@@ -411,7 +420,7 @@ function installOverlays(map: MlMap, darkBase: boolean) {
   });
 
   const sondeLayout = (labelZoom: number): SymbolLayerSpecification['layout'] => ({
-      'icon-image': ['get', 'icon'],
+      'icon-image': sondeIconImage(courseStep(map)),
       'icon-allow-overlap': true,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 2, ['case', ['get', 'selected'], 1.15, 0.8], 7, ['case', ['get', 'selected'], 1.3, 1]],
       'symbol-sort-key': ['get', 'sortKey'],
@@ -610,6 +619,7 @@ export function MapView() {
 
     // Some basemap styles reference sprite images they don't ship: register a blank one instead of logging warnings.
     map.setMissingStyleImageResolver((id) => {
+      if (addGliderIcon(map, id, basemapDark ? 'dark' : 'light')) return;
       if (!map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
     });
 
@@ -731,8 +741,15 @@ export function MapView() {
       replayPaintAt = 0;
       if (replayOn) applyReplay(useStore.getState(), true);
     });
+    let iconStep = courseStep(map);
     map.on('rotate', () => {
       if (replayOn) applyReplay(useStore.getState());
+      const step = courseStep(map);
+      if (step === iconStep) return;
+      iconStep = step;
+      for (const id of ['sondes-air', 'sondes-ground']) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'icon-image', sondeIconImage(step));
+      }
     });
 
     // Follow mode: keep the selected sonde centred.
